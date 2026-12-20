@@ -4,6 +4,14 @@
     <OutputType>Exe</OutputType>
     <RootNamespace>FluteJS</RootNamespace>
     <TargetFramework>net10.0</TargetFramework>
+    <OptionStrict>On</OptionStrict>
+    <OptionExplicit>On</OptionExplicit>
   </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Flute\Flute.NET5.vbproj" />
+    <ProjectReference Include="..\SessionManager\Flute.SessionManager.vbproj" />
+    <ProjectReference Include="..\..\..\sciBASIC#\vs_solutions\JavaScript\LiteJs.vbproj" />
+  </ItemGroup>
 
 </Project>
