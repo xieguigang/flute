@@ -44,6 +44,7 @@ Namespace Scripts
         Private ReadOnly log As ServerLog
         Private ReadOnly gate As New Object()
         Private ReadOnly modules As New Dictionary(Of String, ScriptModuleInfo)(StringComparer.OrdinalIgnoreCase)
+        Private ReadOnly failedSources As New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)
         Private _current As New CatalogSnapshot With {.Generation = 0}
         Private watcher As FileSystemWatcher
         Private debounce As Timer
@@ -141,18 +142,29 @@ Namespace Scripts
                 Dim existing As ScriptModuleInfo = Nothing
                 modules.TryGetValue(full, existing)
 
-                Dim compiled = ControllerCompiler.Compile(full, _root)
+                Dim source As String = Nothing
+                Try
+                    source = IO.File.ReadAllText(full)
+                Catch ex As Exception
+                    log.Warn($"{full}: cannot read script; keeping previous version if available: {ex.Message}")
+                    If existing IsNot Nothing Then nextModules(existing.Path) = existing
+                    Continue For
+                End Try
+
+                If existing IsNot Nothing AndAlso String.Equals(existing.SourceText, source, StringComparison.Ordinal) Then
+                    nextModules(existing.Path) = existing
+                    Continue For
+                End If
+
+                Dim compiled = ControllerCompiler.Compile(full, _root, source)
                 If compiled.Success Then
-                    If existing IsNot Nothing AndAlso String.Equals(existing.SourceText, compiled.ModuleInfo.SourceText, StringComparison.Ordinal) Then
-                        nextModules(existing.Path) = existing
+                    failedSources.Remove(full)
+                    nextModules(compiled.ModuleInfo.Path) = compiled.ModuleInfo
+                    changed = True
+                    If existing Is Nothing Then
+                        log.Info($"loaded controller module '{compiled.ModuleInfo.Key}' ({compiled.ModuleInfo.Actions.Count} route(s))")
                     Else
-                        nextModules(compiled.ModuleInfo.Path) = compiled.ModuleInfo
-                        changed = True
-                        If existing Is Nothing Then
-                            log.Info($"loaded controller module '{compiled.ModuleInfo.Key}' ({compiled.ModuleInfo.Actions.Count} route(s))")
-                        Else
-                            log.Info($"updated controller module '{compiled.ModuleInfo.Key}'")
-                        End If
+                        log.Info($"updated controller module '{compiled.ModuleInfo.Key}'")
                     End If
 
                     Dim warnings = compiled.Messages
@@ -160,13 +172,24 @@ Namespace Scripts
                         log.Warn(warnings(index))
                     Next
                 Else
-                    Dim failures = compiled.Messages
-                    For index = 0 To failures.Count - 1
-                        log.Error(failures(index))
-                    Next
+                    Dim alreadyLogged = False
+                    Dim previousFailed As String = Nothing
+                    If failedSources.TryGetValue(full, previousFailed) AndAlso String.Equals(previousFailed, source, StringComparison.Ordinal) Then
+                        alreadyLogged = True
+                    End If
+                    failedSources(full) = source
+
+                    If Not alreadyLogged Then
+                        Dim failures = compiled.Messages
+                        For index = 0 To failures.Count - 1
+                            log.Error(failures(index))
+                        Next
+                    End If
                     If existing IsNot Nothing Then
                         nextModules(existing.Path) = existing
-                        log.Warn($"keeping the previous version of '{existing.Key}' after a failed update")
+                        If Not alreadyLogged Then
+                            log.Warn($"keeping the previous version of '{existing.Key}' after a failed update")
+                        End If
                     End If
                 End If
             Next
@@ -174,6 +197,7 @@ Namespace Scripts
             For Each pair In modules
                 If Not nextModules.ContainsKey(pair.Key) Then
                     changed = True
+                    failedSources.Remove(pair.Key)
                     log.Info($"removed controller module '{pair.Value.Key}'")
                 End If
             Next

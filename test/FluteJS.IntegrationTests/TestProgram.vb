@@ -142,6 +142,9 @@ Public NotInheritable Class TestSuite
         Dim nested = send("GET", "/platform/data/text418")
         equal("418", CInt(nested.Status).ToString(), "nested route and custom text status")
         equal("tea", nested.Text, "custom text body")
+
+        Dim imported = send("GET", "/importer/hi?name=js")
+        check(imported.Status = HttpStatusCode.OK AndAlso imported.Text.Contains("""info"":""js!"""), "controller relative import: " & imported.Text)
     End Sub
 
     Private Sub testPostAndErrors()
@@ -165,6 +168,9 @@ Public NotInheritable Class TestSuite
 
         Dim bytes = send("GET", "/platform/data/bytes")
         equal("ABCD", Encoding.ASCII.GetString(bytes.Bytes), "Uint8Array backed by ArrayBuffer")
+
+        Dim rawBuffer = send("GET", "/platform/data/bytesBuffer")
+        equal("XYZ", Encoding.ASCII.GetString(rawBuffer.Bytes), "ArrayBuffer accepted directly")
 
         Dim escaped = send("GET", "/platform/data/escape")
         check(escaped.Status = HttpStatusCode.InternalServerError, "path traversal must fail")
@@ -379,6 +385,8 @@ Public NotInheritable Class TestSuite
         File.WriteAllText(Path.Combine(wwwroot, "counter.js"), counterSource(), Encoding.UTF8)
         File.WriteAllText(Path.Combine(wwwroot, "state.js"), stateSource(), Encoding.UTF8)
         File.WriteAllText(Path.Combine(wwwroot, "security.js"), securitySource(), Encoding.UTF8)
+        File.WriteAllText(Path.Combine(wwwroot, "helper.js"), helperSource(), Encoding.UTF8)
+        File.WriteAllText(Path.Combine(wwwroot, "importer.js"), importerSource(), Encoding.UTF8)
         File.WriteAllText(Path.Combine(wwwroot, "reload.js"), reloadSource("v1"), Encoding.UTF8)
         File.WriteAllText(Path.Combine(wwwroot, "platform", "data.js"), dataSource(), Encoding.UTF8)
     End Sub
@@ -484,6 +492,13 @@ function bytes() {
     response.data(v);
 }
 /** @get @access * */
+function bytesBuffer() {
+    var b = new ArrayBuffer(3);
+    var v = new Uint8Array(b);
+    v[0] = 88; v[1] = 89; v[2] = 90;
+    response.data(b);
+}
+/** @get @access * */
 function escape() { response.data("../secret.txt"); }
 ]]></js>.Value
     End Function
@@ -519,6 +534,20 @@ function slow() {
 function missingAccess() { response.success("must not be exposed"); }
 /** @get @access * */
 function healthy() { response.success("ok"); }
+]]></js>.Value
+    End Function
+
+    Private Shared Function helperSource() As String
+        Return <js><![CDATA[
+function shout(text) { return text + "!"; }
+]]></js>.Value
+    End Function
+
+    Private Shared Function importerSource() As String
+        Return <js><![CDATA[
+import helper from './helper.js';
+/** @get @access * */
+function hi(name) { response.success(helper.shout(name)); }
 ]]></js>.Value
     End Function
 

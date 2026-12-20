@@ -42,16 +42,17 @@ Namespace Scripts
     ''' </summary>
     Public Module ControllerCompiler
 
-        Public Function Compile(path As String, wwwroot As String) As ModuleCompileResult
+        Public Function Compile(path As String, wwwroot As String, Optional source As String = Nothing) As ModuleCompileResult
             Dim result As New ModuleCompileResult()
-            Dim source As String
 
-            Try
-                source = System.IO.File.ReadAllText(path)
-            Catch ex As Exception
-                result.Messages.Add($"{path}: cannot read script: {ex.Message}")
-                Return result
-            End Try
+            If source Is Nothing Then
+                Try
+                    source = System.IO.File.ReadAllText(path)
+                Catch ex As Exception
+                    result.Messages.Add($"{path}: cannot read script: {ex.Message}")
+                    Return result
+                End Try
+            End If
 
             Dim program As Program
             Try
