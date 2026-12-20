@@ -10,6 +10,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Runtime\Prelude.js" LogicalName="FluteJS.Runtime.Prelude.js" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Flute\Flute.NET5.vbproj" />
     <ProjectReference Include="..\SessionManager\Flute.SessionManager.vbproj" />
     <ProjectReference Include="..\..\..\sciBASIC#\vs_solutions\JavaScript\LiteJs.vbproj" />
