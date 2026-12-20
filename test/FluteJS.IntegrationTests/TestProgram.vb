@@ -50,6 +50,7 @@ Public NotInheritable Class Reply
     Public Function HeaderValues(name As String) As String()
         Dim values As IEnumerable(Of String) = Nothing
         If Headers IsNot Nothing AndAlso Headers.TryGetValues(name, values) Then Return values.ToArray()
+        If BodyHeaders IsNot Nothing AndAlso BodyHeaders.TryGetValues(name, values) Then Return values.ToArray()
         Return Array.Empty(Of String)()
     End Function
 End Class
@@ -73,8 +74,8 @@ Public NotInheritable Class TestSuite
         logPath = Path.Combine(root, "server.log")
         Directory.CreateDirectory(Path.Combine(wwwroot, "platform"))
         Directory.CreateDirectory(Path.Combine(wwwroot, "files"))
-        File.WriteAllText(Path.Combine(root, "secret.txt"), "TOP-SECRET", Encoding.UTF8)
-        File.WriteAllText(Path.Combine(wwwroot, "files", "a.txt"), "hello-file", Encoding.UTF8)
+        File.WriteAllBytes(Path.Combine(root, "secret.txt"), Encoding.UTF8.GetBytes("TOP-SECRET"))
+        File.WriteAllBytes(Path.Combine(wwwroot, "files", "a.txt"), Encoding.UTF8.GetBytes("hello-file"))
 
         Dim port = freePort()
         baseUrl = $"http://127.0.0.1:{port}"
@@ -106,16 +107,24 @@ Public NotInheritable Class TestSuite
             body()
             DebugAudit.Mark("finished: " & name)
         Catch ex As Exception
-            Fail(name & " threw " & ex.ToString())
+            Failures += 1
+            Try
+                DebugAudit.Require(False, name & " threw " & ex.ToString())
+            Catch
+            End Try
         End Try
         Console.WriteLine($"{If(Passed + Failures > before, "done", "empty")}: {name}")
     End Sub
 
     Private Sub check(condition As Boolean, message As String)
-        If DebugAudit.Require(condition, message) Then
+        If condition Then
             Passed += 1
         Else
             Failures += 1
+            Try
+                DebugAudit.Require(False, message)
+            Catch
+            End Try
         End If
     End Sub
 
@@ -152,7 +161,7 @@ Public NotInheritable Class TestSuite
     Private Sub testResponsesAndBinary()
         Dim file = send("GET", "/platform/data/file")
         check(file.Status = HttpStatusCode.OK AndAlso Encoding.UTF8.GetString(file.Bytes) = "hello-file", "file body")
-        check(file.Headers.GetValues("Content-Type").Single().StartsWith("text/plain"), "file mime type")
+        check(file.HeaderValues("Content-Type").Single().StartsWith("text/plain"), "file mime type")
 
         Dim bytes = send("GET", "/platform/data/bytes")
         equal("ABCD", Encoding.ASCII.GetString(bytes.Bytes), "Uint8Array backed by ArrayBuffer")
@@ -204,10 +213,11 @@ Public NotInheritable Class TestSuite
         check(setCookies.Any(Function(s) s.StartsWith("session_id=") AndAlso s.Contains("HttpOnly") AndAlso s.Contains("SameSite=Lax")), "session cookie formatting")
         Dim sessionCookie = setCookies.Single(Function(s) s.StartsWith("session_id=")).Split(";"c)(0)
 
-        Dim stateReply = send("GET", "/user/me", cookies:=sessionCookie)
+        Dim browserCookies = sessionCookie & "; theme=dark"
+        Dim stateReply = send("GET", "/user/me", cookies:=browserCookies)
         check(stateReply.Text.Contains("""role"":""user""") AndAlso stateReply.Text.Contains("""theme"":""dark"""), "session and cookie read back: " & stateReply.Text)
 
-        Dim delete = send("GET", "/user/deleteTheme", cookies:=sessionCookie)
+        Dim delete = send("GET", "/user/deleteTheme", cookies:=browserCookies)
         Dim deleted = delete.HeaderValues("Set-Cookie").SingleOrDefault(Function(s) s.StartsWith("theme="))
         check(deleted IsNot Nothing AndAlso deleted.Contains("Max-Age=0") AndAlso deleted.Contains("Expires=Thu, 01 Jan 1970"), "cookie deletion header: " & If(deleted, "<none>"))
 

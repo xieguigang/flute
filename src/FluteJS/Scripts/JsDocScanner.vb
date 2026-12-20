@@ -20,6 +20,12 @@ Namespace Scripts
         Private ReadOnly functionHead As New Regex(
             "^(?:async\s+)?function\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*\(",
             RegexOptions.Compiled Or RegexOptions.CultureInvariant)
+        Private ReadOnly tagPattern As New Regex(
+            "@(get|post|put|delete|access)\b",
+            RegexOptions.Compiled Or RegexOptions.IgnoreCase Or RegexOptions.CultureInvariant)
+        Private ReadOnly tagValue As New Regex(
+            "^\s+(\S+)",
+            RegexOptions.Compiled Or RegexOptions.CultureInvariant)
 
         Public Function Extract(source As String) As List(Of JsDocInfo)
             Dim result As New List(Of JsDocInfo)
@@ -87,21 +93,18 @@ Namespace Scripts
             If body.StartsWith("/**", StringComparison.Ordinal) Then body = body.Substring(3)
             If body.EndsWith("*/", StringComparison.Ordinal) Then body = body.Substring(0, body.Length - 2)
 
-            For Each rawLine In body.Replace(vbCrLf, vbLf).Replace(vbCr, vbLf).Split(ControlChars.Lf)
-                Dim line = rawLine.Trim()
-                If line.StartsWith("*", StringComparison.Ordinal) Then line = line.Substring(1).TrimStart()
-                If Not line.StartsWith("@", StringComparison.Ordinal) Then Continue For
-
-                Dim gap = line.IndexOfAny({" "c, ControlChars.Tab})
-                Dim tag = If(gap < 0, line.Substring(1), line.Substring(1, gap - 1)).ToLowerInvariant()
-                Dim value = If(gap < 0, "", line.Substring(gap + 1).Trim())
-
+            For Each match As Match In tagPattern.Matches(body)
+                Dim tag = match.Groups(1).Value.ToLowerInvariant()
                 Select Case tag
                     Case "get", "post", "put", "delete"
                         Dim method = tag.ToUpperInvariant()
                         If Not info.Methods.Contains(method) Then info.Methods.Add(method)
                     Case "access"
-                        If info.Access Is Nothing Then info.Access = value
+                        If info.Access Is Nothing Then
+                            Dim tail = body.Substring(match.Index + match.Length)
+                            Dim valueMatch = tagValue.Match(tail)
+                            If valueMatch.Success Then info.Access = valueMatch.Groups(1).Value
+                        End If
                 End Select
             Next
 

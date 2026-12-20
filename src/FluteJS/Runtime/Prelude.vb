@@ -76,7 +76,7 @@ class __Cookie {
         }
         __host.cookieSet(
             String(name),
-            value === undefined ? null : String(value),
+            value === undefined || value === null ? null : String(value),
             options.domain === undefined || options.domain === null ? "" : String(options.domain),
             options.path === undefined || options.path === null ? "" : String(options.path),
             expires,
