@@ -95,10 +95,10 @@ Namespace Runtime
                         Throw New InvalidOperationException("AccessController.checkAccess must return a boolean")
                     End If
                 Catch terminated As HostTerminationSignal
-                    Return If(context.Response.IsCommitted, context.Response, fail500(context, "access check terminated the response"))
+                    Return If(context.Response.IsCommitted, context.Response, fail500())
                 Catch ex As Exception
                     log.Exception($"access check failed for {action.Method} {action.Route}", ex)
-                    Return fail500(context, "access check failed")
+                    Return fail500()
                 End Try
 
                 If Not allowed Then
@@ -108,13 +108,13 @@ Namespace Runtime
                 Dim moduleInstance As LoadedModule = Nothing
                 If Not loaded.TryGetValue(action.ModuleKey, moduleInstance) Then
                     log.Error($"controller module '{action.ModuleKey}' is not loaded for {action.Method} {action.Route}")
-                    Return fail500(context, "controller module is unavailable")
+                    Return fail500()
                 End If
 
                 Dim fn As Object = Nothing
                 If Not moduleInstance.Exports.TryGetValue(action.FunctionName, fn) OrElse fn Is Nothing Then
                     log.Error($"controller function '{action.ModuleKey}/{action.FunctionName}' is missing")
-                    Return fail500(context, "controller function is unavailable")
+                    Return fail500()
                 End If
 
                 Dim args(action.Parameters.Length - 1) As Object
@@ -127,21 +127,21 @@ Namespace Runtime
                 Catch terminated As HostTerminationSignal
                     If context.Response.IsCommitted Then Return context.Response
                     log.Error($"controller {action.Method} {action.Route} terminated without producing a response")
-                    Return fail500(context, "controller terminated without a response")
+                    Return fail500()
                 Catch ex As Exception
                     log.Exception($"controller {action.Method} {action.Route} failed", ex)
-                    Return fail500(context, "controller failure")
+                    Return fail500()
                 End Try
 
                 If context.Response.IsCommitted Then Return context.Response
                 log.Error($"controller {action.Method} {action.Route} returned without calling response")
-                Return fail500(context, "controller returned without producing a response")
+                Return fail500()
             Finally
                 bridge.Current = Nothing
             End Try
         End Function
 
-        Private Function fail500(context As Http.RequestContext, message As String) As Http.ResponsePlan
+        Private Shared Function fail500() As Http.ResponsePlan
             Return Http.ResponsePlan.Error(500, "500 Internal Server Error")
         End Function
 

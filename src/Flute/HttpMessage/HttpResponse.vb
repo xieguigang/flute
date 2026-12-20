@@ -506,6 +506,7 @@ Namespace Core.Message
                 Case 409 : Return "Conflict"
                 Case 413 : Return "Payload Too Large"
                 Case 415 : Return "Unsupported Media Type"
+                Case 418 : Return "I'm a Teapot"
                 Case 422 : Return "Unprocessable Entity"
                 Case 429 : Return "Too Many Requests"
                 Case 500 : Return "Internal Server Error"

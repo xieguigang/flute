@@ -1,5 +1,3 @@
-Imports System.Text
-
 Namespace Runtime
 
     ''' <summary>
