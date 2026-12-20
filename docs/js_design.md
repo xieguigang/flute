@@ -1,6 +1,8 @@
 # javascript web服务器设计
 
-"G:\GCModeller\src\runtime\sciBASIC#\vs_solutions\JavaScript\LiteJs.vbproj"项目是一个javascript解释器引擎，在这个脚本引擎中，会负责解析javascript脚本代码为AST语法树，以及CLR interop互操作。在这个服务器中，一个web应用
+"G:\GCModeller\src\runtime\sciBASIC#\vs_solutions\JavaScript\LiteJs.vbproj"项目是一个javascript解释器引擎，在这个脚本引擎中，会负责解析javascript脚本代码为AST语法树，以及CLR interop互操作。在这个服务器中，一个web应用必须要有一个配置脚本文件，以及若干控制器脚本文件组成。G:\GCModeller\src\runtime\httpd\src\Flute\Flute.NET5.vbproj项目为web服务器的核心代码，负责监听端口，解析请求，执行控制器脚本，以及返回响应。"G:\GCModeller\src\runtime\httpd\src\FluteJS\FluteJS.vbproj"项目会在LiteJs.vbproj脚本解释器以及Flute.NET5.vbproj服务器核心代码的基础上，实现javascript脚本的执行，以及javascript脚本与CLR interop互操作。
+
+在FluteJS.vbproj项目中构，会通过一个FileSystemWatcher对象来监听/wwwroot文件夹中所有文件的变化，当有文件被修改或者删除时，会重新加载对应的控制器javascript脚本文件。javascript脚本文件中的代码被FluteJS解析为AST语法树对象之后，会一直在内存中被缓存，直到FileSystemWatcher对象发现有新的javascript文件被修改或者删除，才会重新加载对应的控制器javascript脚本文件。假若javascript脚本文件解析出现了语法错误，则会忽略掉这个错误，内存中所缓存的之前被正确解析出来的旧javascript AST语法树对象并不会被更新，以维持服务器的正常运行，而是会在服务器日志(G:\GCModeller\src\runtime\sciBASIC#\Microsoft.VisualBasic.Core\src\ApplicationServices\Debugger\Logging\LogFile\LogFile.vb)中记录脚本解析语法错误的问题，直到出错的javascript脚本中的错误语法被修正后才会更新缓存的AST语法树对象。
 
 ## 控制器设计
 
