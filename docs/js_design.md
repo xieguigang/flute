@@ -1,5 +1,7 @@
 # javascript web服务器设计
 
+"G:\GCModeller\src\runtime\sciBASIC#\vs_solutions\JavaScript\LiteJs.vbproj"项目是一个javascript解释器引擎，在这个脚本引擎中，会负责解析javascript脚本代码为AST语法树，以及CLR interop互操作。在这个服务器中，一个web应用
+
 ## 控制器设计
 
 在当前的这个基于javascript脚本的服务器设计中，一个javascript脚本文件就相当于一个文件夹。在一个javascript脚本中的符合特定签名的函数就是一个控制器。例如：
@@ -68,6 +70,8 @@ class AccessController {
      * @return 返回true表示可以访问当前的控制器，返回false则会相应的返回一个403错误
     */
     public checkAccess(access: string): boolean {
+        // 可以在这里实现 日志/审计、请求追踪 ID
+
         if (access === "*") {
             return true;
         } else {
@@ -79,6 +83,8 @@ class AccessController {
 }
 ```
 
+AccessController 访问控制对象在执行目标控制器函数之前，会被初始化，并运行checkAccess函数，假若checkAccess函数返回true，才会执行目标控制器函数，否则会直接返回一个403访问拒绝错误，不会再执行控制器函数代码。
+
 假若javascript web服务器所监听的根文件夹位于/wwwroot中，则/wwwroot/user.js中的login控制器的访问路径为/user/login，logout控制器的访问路径为/user/logout。假若javascript脚本位于一个子文件夹中，则控制器路径相应的还要添加对应的子文件夹路径，例如/wwwroot/platform/user.js中的login控制器的访问路径为/platform/user/login，logout控制器的访问路径为/platform/user/logout。
 
 ## http响应对象
@@ -88,7 +94,7 @@ class AccessController {
 ```javascript
 class response {
 
-    // 请注意，下面的两个两个函数都用于api响应输出。输出的json采用
+    // 请注意，下面的两个函数都用于api响应输出。输出的json采用
     // G:\GCModeller\src\runtime\httpd\src\Flute\HttpMessage\JsonResponse.vb
     // 对象封装做json序列化
     // http响应代码都是200
@@ -98,6 +104,13 @@ class response {
     success(value: any);
     // 返回一个错误码为500的json响应结果
     error(value: any, code: number = 500);
+
+    // 返回服务器端渲染的html文档或者文本文档
+    text(text:string, code:number = 200);
+    // 返回一个二进制文件给浏览器请求
+    // 传入字符串将会被当作为服务器上的文件路径
+    // 传入ArrayBuffer将会被当作二进制数据直接返回给浏览器
+    data(file: string|ArrayBuffer);
 }
 ```
 
@@ -155,3 +168,20 @@ class cookie {
     set(name:string, value:string=null, options: {domain: string, path: string, expires: Date, httpOnly: boolean, secure: boolean} = {});
 }
 ```
+
+## 服务器配置代码
+
+```javascript
+// config.js
+class accessController extends AccessController {
+    
+    // 用户在这里自行实现权限控制计算
+    public checkAccess(access: string): boolean {
+
+    }   
+}
+
+// http.run(port:number, accessController:AccessController, wwwroot:string);
+http.run(80, new accessController(), "/wwwroot");
+```
+
