@@ -16,17 +16,19 @@ Namespace Http
         Private ReadOnly pool As Runtime.ScriptWorkerPool
         Private ReadOnly sessionStore As Sessions.SessionStore
         Private ReadOnly log As ServerLog
+        Private ReadOnly wwwRoot As String
         Private ReadOnly sessionCookieName As String
         Private ReadOnly secureSessionCookie As Boolean
 
         Public Sub New(catalog As Scripts.CatalogManager, pool As Runtime.ScriptWorkerPool,
-                       sessionStore As Sessions.SessionStore, log As ServerLog,
+                       sessionStore As Sessions.SessionStore, log As ServerLog, wwwRoot As String,
                        Optional sessionCookieName As String = "session_id",
                        Optional secureSessionCookie As Boolean = False)
             Me.catalog = catalog
             Me.pool = pool
             Me.sessionStore = sessionStore
             Me.log = log
+            Me.wwwRoot = wwwRoot
             Me.sessionCookieName = sessionCookieName
             Me.secureSessionCookie = secureSessionCookie
         End Sub
@@ -38,6 +40,20 @@ Namespace Http
 
             If action Is Nothing Then
                 Dim allowed = snapshot.AllowedMethods(path)
+                Dim staticPath As String = Nothing
+                Dim staticType As String = Nothing
+                Dim hasStatic = StaticFiles.TryResolve(wwwRoot, path, staticPath, staticType)
+
+                If hasStatic AndAlso request.HTTPMethod = "GET" Then
+                    Dim filePlan As New ResponsePlan
+                    filePlan.SetFile(staticPath, staticType)
+                    writePlan(response, filePlan, Nothing)
+                    Return
+                End If
+
+                ' A static resource claimed by wwwroot still advertises GET on other methods.
+                If hasStatic AndAlso Not allowed.Contains("GET") Then allowed.Add("GET")
+
                 Dim missing As ResponsePlan
                 If allowed.Count > 0 Then
                     missing = ResponsePlan.Error(405, "405 Method Not Allowed")

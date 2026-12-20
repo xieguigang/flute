@@ -59,6 +59,7 @@ Public NotInheritable Class TestSuite
     Implements IDisposable
 
     Private ReadOnly root As String
+    Private ReadOnly scripts As String
     Private ReadOnly wwwroot As String
     Private ReadOnly logPath As String
     Private ReadOnly baseUrl As String
@@ -70,12 +71,17 @@ Public NotInheritable Class TestSuite
 
     Public Sub New()
         root = Path.Combine(Path.GetTempPath(), "FluteJS-tests-" & Guid.NewGuid().ToString("N"))
+        scripts = Path.Combine(root, "scripts")
         wwwroot = Path.Combine(root, "wwwroot")
         logPath = Path.Combine(root, "server.log")
-        Directory.CreateDirectory(Path.Combine(wwwroot, "platform"))
+        Directory.CreateDirectory(Path.Combine(scripts, "platform"))
         Directory.CreateDirectory(Path.Combine(wwwroot, "files"))
+        Directory.CreateDirectory(Path.Combine(wwwroot, "assets"))
         File.WriteAllBytes(Path.Combine(root, "secret.txt"), Encoding.UTF8.GetBytes("TOP-SECRET"))
         File.WriteAllBytes(Path.Combine(wwwroot, "files", "a.txt"), Encoding.UTF8.GetBytes("hello-file"))
+        File.WriteAllText(Path.Combine(wwwroot, "index.html"), "<h1>static home</h1>", Encoding.UTF8)
+        File.WriteAllText(Path.Combine(wwwroot, "assets", "app.css"), "body { color: teal; }", Encoding.UTF8)
+        File.WriteAllText(Path.Combine(wwwroot, "browser.js"), browserScriptSource(), Encoding.UTF8)
 
         Dim port = freePort()
         baseUrl = $"http://127.0.0.1:{port}"
@@ -89,6 +95,7 @@ Public NotInheritable Class TestSuite
 
     Public Sub RunAll()
         run("routes, query binding and JSON success", AddressOf testRoutesAndJson)
+        run("static resources come from wwwroot, not the script folder", AddressOf testStaticFiles)
         run("POST JSON binding and application error codes", AddressOf testPostAndErrors)
         run("custom status, file response, binary response and path containment", AddressOf testResponsesAndBinary)
         run("response termination is immediate and uncatchable", AddressOf testTermination)
@@ -145,6 +152,34 @@ Public NotInheritable Class TestSuite
 
         Dim imported = send("GET", "/importer/hi?name=js")
         check(imported.Status = HttpStatusCode.OK AndAlso imported.Text.Contains("""info"":""js!"""), "controller relative import: " & imported.Text)
+    End Sub
+
+    Private Sub testStaticFiles()
+        Dim home = send("GET", "/")
+        check(home.Status = HttpStatusCode.OK AndAlso home.Text.Contains("<h1>static home</h1>"), "root index fallback: " & home.Text)
+        check(home.BodyHeaders.ContentType.MediaType = "text/html", "index content type")
+
+        Dim browser = send("GET", "/browser.js")
+        check(browser.Status = HttpStatusCode.OK AndAlso browser.Text.Contains("browserOnly"), "browser script should be served as a resource")
+        check(browser.BodyHeaders.ContentType.MediaType.Contains("javascript"), "browser script content type: " & browser.BodyHeaders.ContentType.MediaType)
+
+        Dim css = send("GET", "/assets/app.css")
+        check(css.Status = HttpStatusCode.OK AndAlso css.Text.Contains("teal"), "nested static css")
+        check(css.BodyHeaders.ContentType.MediaType = "text/css", "css content type: " & css.BodyHeaders.ContentType.MediaType)
+
+        Dim notController = send("GET", "/browser/browserOnly")
+        check(notController.Status = HttpStatusCode.NotFound, "browser-side javascript must not become a controller")
+
+        Dim notStatic = send("GET", "/user.js")
+        check(notStatic.Status = HttpStatusCode.NotFound, "server-side script must not be served from wwwroot")
+
+        Dim traversal = send("GET", "/%2e%2e/secret.txt")
+        check(traversal.Status = HttpStatusCode.NotFound, "encoded static traversal should be rejected")
+        check(Not traversal.Text.Contains("TOP-SECRET"), "static traversal must not leak files")
+
+        Dim wrongMethod = send("POST", "/index.html")
+        check(wrongMethod.Status = HttpStatusCode.MethodNotAllowed, "static resource only accepts GET")
+        check(wrongMethod.HeaderValues("Allow").Any(Function(v) v.Contains("GET")), "static 405 should include Allow: GET")
     End Sub
 
     Private Sub testPostAndErrors()
@@ -265,7 +300,7 @@ Public NotInheritable Class TestSuite
     End Sub
 
     Private Sub testHotReload()
-        Dim reloadPath = Path.Combine(wwwroot, "reload.js")
+        Dim reloadPath = Path.Combine(scripts, "reload.js")
         waitFor(AddressOf reloadIsV1, "initial reload route")
 
         File.WriteAllText(reloadPath, reloadSource("v2"), Encoding.UTF8)
@@ -381,14 +416,14 @@ Public NotInheritable Class TestSuite
 
     Private Sub writeFixture(port As Integer)
         File.WriteAllText(Path.Combine(root, "config.js"), configSource(port), Encoding.UTF8)
-        File.WriteAllText(Path.Combine(wwwroot, "user.js"), userSource(), Encoding.UTF8)
-        File.WriteAllText(Path.Combine(wwwroot, "counter.js"), counterSource(), Encoding.UTF8)
-        File.WriteAllText(Path.Combine(wwwroot, "state.js"), stateSource(), Encoding.UTF8)
-        File.WriteAllText(Path.Combine(wwwroot, "security.js"), securitySource(), Encoding.UTF8)
-        File.WriteAllText(Path.Combine(wwwroot, "helper.js"), helperSource(), Encoding.UTF8)
-        File.WriteAllText(Path.Combine(wwwroot, "importer.js"), importerSource(), Encoding.UTF8)
-        File.WriteAllText(Path.Combine(wwwroot, "reload.js"), reloadSource("v1"), Encoding.UTF8)
-        File.WriteAllText(Path.Combine(wwwroot, "platform", "data.js"), dataSource(), Encoding.UTF8)
+        File.WriteAllText(Path.Combine(scripts, "user.js"), userSource(), Encoding.UTF8)
+        File.WriteAllText(Path.Combine(scripts, "counter.js"), counterSource(), Encoding.UTF8)
+        File.WriteAllText(Path.Combine(scripts, "state.js"), stateSource(), Encoding.UTF8)
+        File.WriteAllText(Path.Combine(scripts, "security.js"), securitySource(), Encoding.UTF8)
+        File.WriteAllText(Path.Combine(scripts, "helper.js"), helperSource(), Encoding.UTF8)
+        File.WriteAllText(Path.Combine(scripts, "importer.js"), importerSource(), Encoding.UTF8)
+        File.WriteAllText(Path.Combine(scripts, "reload.js"), reloadSource("v1"), Encoding.UTF8)
+        File.WriteAllText(Path.Combine(scripts, "platform", "data.js"), dataSource(), Encoding.UTF8)
     End Sub
 
     Private Shared Function configSource(port As Integer) As String
@@ -400,8 +435,16 @@ class accessController extends AccessController {
         return session.get("role") === access;
     }
 }
-http.run(PORT, new accessController(), "./wwwroot");
+http.run(PORT, new accessController(), "./scripts", "./wwwroot");
 ]]></js>.Value.Replace("PORT", port.ToString())
+    End Function
+
+    Private Shared Function browserScriptSource() As String
+        Return <js><![CDATA[
+// This documentation looks like a controller, but the file lives in wwwroot.
+/** @get @access * */
+function browserOnly() { return "client-side only"; }
+]]></js>.Value
     End Function
 
     Private Shared Function userSource() As String

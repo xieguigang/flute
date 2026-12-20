@@ -33,9 +33,9 @@ Namespace Scripts
     End Class
 
     ''' <summary>
-    ''' Owns the immutable controller snapshot and watches wwwroot. Parse failures keep
-    ''' the previous module; a successful scan publishes a new generation that workers
-    ''' pick up between requests.
+    ''' Owns the immutable controller snapshot and watches the server script folder.
+    ''' Parse failures keep the previous module; a successful scan publishes a new
+    ''' generation that workers pick up between requests.
     ''' </summary>
     Public NotInheritable Class CatalogManager
         Implements IDisposable
@@ -50,8 +50,8 @@ Namespace Scripts
         Private debounce As Timer
         Private disposed As Boolean
 
-        Public Sub New(wwwroot As String, log As ServerLog)
-            _root = IO.Path.GetFullPath(wwwroot)
+        Public Sub New(scriptRoot As String, log As ServerLog)
+            _root = IO.Path.GetFullPath(scriptRoot)
             Me.log = log
             Directory.CreateDirectory(_root)
             _current = scan()
@@ -130,7 +130,7 @@ Namespace Scripts
             Try
                 files.AddRange(Directory.EnumerateFiles(_root, "*.js", SearchOption.AllDirectories))
             Catch ex As Exception
-                log.Exception("cannot enumerate wwwroot", ex)
+                log.Exception("cannot enumerate server script folder", ex)
             End Try
             files.Sort(StringComparer.OrdinalIgnoreCase)
 

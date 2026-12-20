@@ -44,7 +44,7 @@ Module CliProgram
                 Return 1
             End Try
 
-            Console.WriteLine($"FluteJS listening on http://127.0.0.1:{host.Port}/ (wwwroot: {host.WwwRoot})")
+            Console.WriteLine($"FluteJS listening on http://127.0.0.1:{host.Port}/ (script: {host.ScriptRoot}; wwwroot: {host.WwwRoot})")
             Using wait As New ManualResetEventSlim(False)
                 AddHandler Console.CancelKeyPress,
                     Sub(sender, e)

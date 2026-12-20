@@ -95,9 +95,9 @@ var __accessController = null;
 var __access_label = "";
 
 var http = {
-    run: function (port, accessController, wwwroot) {
+    run: function (port, accessController, script, wwwroot) {
         __accessController = accessController;
-        __host.setConfig(port, wwwroot);
+        __host.setConfig(port, script, wwwroot);
     }
 };
 

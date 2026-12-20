@@ -42,7 +42,7 @@ Namespace Scripts
     ''' </summary>
     Public Module ControllerCompiler
 
-        Public Function Compile(path As String, wwwroot As String, Optional source As String = Nothing) As ModuleCompileResult
+        Public Function Compile(path As String, scriptRoot As String, Optional source As String = Nothing) As ModuleCompileResult
             Dim result As New ModuleCompileResult()
 
             If source Is Nothing Then
@@ -72,9 +72,9 @@ Namespace Scripts
                 If fn IsNot Nothing Then funcs(fn.Name) = fn
             Next
 
-            Dim key = moduleKey(path, wwwroot)
+            Dim key = moduleKey(path, scriptRoot)
             If key Is Nothing Then
-                result.Messages.Add($"{path}: script is outside the wwwroot folder")
+                result.Messages.Add($"{path}: script is outside the server script folder")
                 Return result
             End If
 
@@ -121,8 +121,8 @@ Namespace Scripts
             Return result
         End Function
 
-        Private Function moduleKey(path As String, wwwroot As String) As String
-            Dim rel = System.IO.Path.GetRelativePath(wwwroot, path).Replace("\"c, "/"c)
+        Private Function moduleKey(path As String, scriptRoot As String) As String
+            Dim rel = System.IO.Path.GetRelativePath(scriptRoot, path).Replace("\"c, "/"c)
             If rel.StartsWith("../", StringComparison.Ordinal) OrElse rel = ".." OrElse System.IO.Path.IsPathRooted(rel) Then
                 Return Nothing
             End If

@@ -26,6 +26,7 @@ Public NotInheritable Class FluteHost
     Private running As Boolean
 
     Public Property Port As Integer
+    Public Property ScriptRoot As String
     Public Property WwwRoot As String
 
     Public Sub New(configPath As String, Optional workerCount As Integer = 0,
@@ -47,13 +48,17 @@ Public NotInheritable Class FluteHost
         Try
             pool = New Runtime.ScriptWorkerPool(configPath, workerCount, log)
             Port = pool.Port
+            ScriptRoot = pool.ScriptRoot
             WwwRoot = pool.WwwRoot
+            If Not Directory.Exists(ScriptRoot) Then
+                Throw New DirectoryNotFoundException($"the server script folder configured by http.run does not exist: {ScriptRoot}")
+            End If
             Directory.CreateDirectory(WwwRoot)
 
-            catalog = New Scripts.CatalogManager(WwwRoot, log)
+            catalog = New Scripts.CatalogManager(ScriptRoot, log)
             catalog.StartWatching()
             sessions = New Sessions.SessionStore(sessionPath, AddressOf log.Error)
-            handler = New Http.FluteRequestHandler(catalog, pool, sessions, log)
+            handler = New Http.FluteRequestHandler(catalog, pool, sessions, log, WwwRoot)
 
             Dim settings As New Configuration With {
                 .silent = True,
@@ -85,7 +90,7 @@ Public NotInheritable Class FluteHost
             End If
 
             running = True
-            log.Info($"FluteJS listening on port {Port}, wwwroot='{WwwRoot}', workers={pool.Count}, generation={catalog.Current.Generation}")
+            log.Info($"FluteJS listening on port {Port}, script='{ScriptRoot}', wwwroot='{WwwRoot}', workers={pool.Count}, generation={catalog.Current.Generation}")
         Catch
             StopComponents()
             Throw

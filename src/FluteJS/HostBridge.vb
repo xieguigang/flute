@@ -13,18 +13,21 @@ Public NotInheritable Class HostBridge
 
     Public Property BaseDirectory As String
     Public Property ConfigPort As Integer = -1
-    Public Property ConfigRoot As String
+    Public Property ScriptRoot As String
+    Public Property WwwRoot As String
     Public Property Configured As Boolean
 
-    Public Sub setConfig(port As Integer, root As String)
+    Public Sub setConfig(port As Integer, scriptPath As String, wwwRootPath As String)
         If Configured Then
             Throw New InvalidOperationException("http.run may only be called once")
         End If
         If port < 0 OrElse port > 65535 Then Throw New ArgumentOutOfRangeException(NameOf(port))
-        If String.IsNullOrWhiteSpace(root) Then Throw New ArgumentException("wwwroot cannot be empty", NameOf(root))
+        If String.IsNullOrWhiteSpace(scriptPath) Then Throw New ArgumentException("script folder cannot be empty", NameOf(scriptPath))
+        If String.IsNullOrWhiteSpace(wwwRootPath) Then Throw New ArgumentException("wwwroot cannot be empty", NameOf(wwwRootPath))
         Dim baseDir = If(String.IsNullOrEmpty(BaseDirectory), Environment.CurrentDirectory, BaseDirectory)
         ConfigPort = port
-        ConfigRoot = Path.GetFullPath(root, baseDir)
+        Me.ScriptRoot = Path.GetFullPath(scriptPath, baseDir)
+        Me.WwwRoot = Path.GetFullPath(wwwRootPath, baseDir)
         Configured = True
     End Sub
 
@@ -131,16 +134,16 @@ Public NotInheritable Class HostBridge
 
     Private Function resolveDataPath(input As String) As String
         If String.IsNullOrWhiteSpace(input) Then Throw New ArgumentException("response.data file path cannot be empty")
-        Dim wwwroot = If(Configured, ConfigRoot, Nothing)
-        If String.IsNullOrEmpty(wwwroot) Then Throw New InvalidOperationException("wwwroot is not configured")
-        wwwroot = Path.GetFullPath(wwwroot)
+        Dim rootPath = If(Configured, Me.WwwRoot, Nothing)
+        If String.IsNullOrEmpty(rootPath) Then Throw New InvalidOperationException("wwwroot is not configured")
+        rootPath = Path.GetFullPath(rootPath)
 
         Dim trimmed = input.TrimStart("/"c, "\"c)
         Dim isDriveAbsolute = input.Length >= 3 AndAlso Char.IsLetter(input(0)) AndAlso input(1) = ":"c
-        Dim full = If(isDriveAbsolute, Path.GetFullPath(input), Path.GetFullPath(Path.Combine(wwwroot, trimmed)))
+        Dim full = If(isDriveAbsolute, Path.GetFullPath(input), Path.GetFullPath(Path.Combine(rootPath, trimmed)))
 
-        Dim rootBoundary = wwwroot.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) & Path.DirectorySeparatorChar
-        Dim inside = String.Equals(full, wwwroot, StringComparison.OrdinalIgnoreCase) OrElse
+        Dim rootBoundary = rootPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) & Path.DirectorySeparatorChar
+        Dim inside = String.Equals(full, rootPath, StringComparison.OrdinalIgnoreCase) OrElse
                      full.StartsWith(rootBoundary, StringComparison.OrdinalIgnoreCase)
         If Not inside Then
             Throw New UnauthorizedAccessException("response.data cannot read a file outside wwwroot")

@@ -14,6 +14,7 @@ Namespace Runtime
 
         Public ReadOnly Property Count As Integer
         Public ReadOnly Property Port As Integer
+        Public ReadOnly Property ScriptRoot As String
         Public ReadOnly Property WwwRoot As String
 
         Public Sub New(configPath As String, count As Integer, log As ServerLog)
@@ -24,9 +25,12 @@ Namespace Runtime
                 Dim worker As New ScriptWorker(configPath, log)
                 If i = 1 Then
                     Port = worker.Port
+                    ScriptRoot = worker.ScriptRoot
                     WwwRoot = worker.WwwRoot
-                ElseIf worker.Port <> Port OrElse Not String.Equals(worker.WwwRoot, WwwRoot, StringComparison.OrdinalIgnoreCase) Then
-                    Throw New InvalidOperationException("every worker must load the same http.run port and wwwroot from config.js")
+                ElseIf worker.Port <> Port OrElse
+                       Not String.Equals(worker.ScriptRoot, ScriptRoot, StringComparison.OrdinalIgnoreCase) OrElse
+                       Not String.Equals(worker.WwwRoot, WwwRoot, StringComparison.OrdinalIgnoreCase) Then
+                    Throw New InvalidOperationException("every worker must load the same http.run port, script folder and wwwroot from config.js")
                 End If
                 available.Add(worker)
             Next

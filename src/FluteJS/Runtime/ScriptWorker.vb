@@ -29,9 +29,15 @@ Namespace Runtime
             End Get
         End Property
 
+        Public ReadOnly Property ScriptRoot As String
+            Get
+                Return bridge.ScriptRoot
+            End Get
+        End Property
+
         Public ReadOnly Property WwwRoot As String
             Get
-                Return bridge.ConfigRoot
+                Return bridge.WwwRoot
             End Get
         End Property
 
@@ -76,7 +82,7 @@ Namespace Runtime
             End Try
 
             If Not bridge.Configured Then
-                Throw New InvalidOperationException($"{configPath} must call http.run(port, accessController, wwwroot)")
+                Throw New InvalidOperationException($"{configPath} must call http.run(port, accessController, script, wwwroot)")
             End If
         End Sub
 

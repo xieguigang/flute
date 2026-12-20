@@ -2,7 +2,7 @@
 
 "G:\GCModeller\src\runtime\sciBASIC#\vs_solutions\JavaScript\LiteJs.vbproj"项目是一个javascript解释器引擎，在这个脚本引擎中，会负责解析javascript脚本代码为AST语法树，以及CLR interop互操作。在这个服务器中，一个web应用必须要有一个配置脚本文件，以及若干控制器脚本文件组成。G:\GCModeller\src\runtime\httpd\src\Flute\Flute.NET5.vbproj项目为web服务器的核心代码，负责监听端口，解析请求，执行控制器脚本，以及返回响应。"G:\GCModeller\src\runtime\httpd\src\FluteJS\FluteJS.vbproj"项目会在LiteJs.vbproj脚本解释器以及Flute.NET5.vbproj服务器核心代码的基础上，实现javascript脚本的执行，以及javascript脚本与CLR interop互操作。
 
-在FluteJS.vbproj项目中构，会通过一个FileSystemWatcher对象来监听/wwwroot文件夹中所有文件的变化，当有文件被修改或者删除时，会重新加载对应的控制器javascript脚本文件。javascript脚本文件中的代码被FluteJS解析为AST语法树对象之后，会一直在内存中被缓存，直到FileSystemWatcher对象发现有新的javascript文件被修改或者删除，才会重新加载对应的控制器javascript脚本文件。假若javascript脚本文件解析出现了语法错误，则会忽略掉这个错误，内存中所缓存的之前被正确解析出来的旧javascript AST语法树对象并不会被更新，以维持服务器的正常运行，而是会在服务器日志(G:\GCModeller\src\runtime\sciBASIC#\Microsoft.VisualBasic.Core\src\ApplicationServices\Debugger\Logging\LogFile\LogFile.vb)中记录脚本解析语法错误的问题，直到出错的javascript脚本中的错误语法被修正后才会更新缓存的AST语法树对象。
+在FluteJS.vbproj项目中构，会通过一个FileSystemWatcher对象来监听/script文件夹中所有文件的变化，当有文件被修改或者删除时，会重新加载对应的控制器javascript脚本文件。javascript脚本文件中的代码被FluteJS解析为AST语法树对象之后，会一直在内存中被缓存，直到FileSystemWatcher对象发现有新的javascript文件被修改或者删除，才会重新加载对应的控制器javascript脚本文件。假若javascript脚本文件解析出现了语法错误，则会忽略掉这个错误，内存中所缓存的之前被正确解析出来的旧javascript AST语法树对象并不会被更新，以维持服务器的正常运行，而是会在服务器日志(G:\GCModeller\src\runtime\sciBASIC#\Microsoft.VisualBasic.Core\src\ApplicationServices\Debugger\Logging\LogFile\LogFile.vb)中记录脚本解析语法错误的问题，直到出错的javascript脚本中的错误语法被修正后才会更新缓存的AST语法树对象。
 
 ## 控制器设计
 
@@ -87,7 +87,9 @@ class AccessController {
 
 AccessController 访问控制对象在执行目标控制器函数之前，会被初始化，并运行checkAccess函数，假若checkAccess函数返回true，才会执行目标控制器函数，否则会直接返回一个403访问拒绝错误，不会再执行控制器函数代码。
 
-假若javascript web服务器所监听的根文件夹位于/wwwroot中，则/wwwroot/user.js中的login控制器的访问路径为/user/login，logout控制器的访问路径为/user/logout。假若javascript脚本位于一个子文件夹中，则控制器路径相应的还要添加对应的子文件夹路径，例如/wwwroot/platform/user.js中的login控制器的访问路径为/platform/user/login，logout控制器的访问路径为/platform/user/logout。
+假若javascript web服务器所监听的脚本文件夹位于/script中，则/script/user.js中的login控制器的访问路径为/user/login，logout控制器的访问路径为/user/logout。假若javascript脚本位于一个子文件夹中，则控制器路径相应的还要添加对应的子文件夹路径，例如/script/platform/user.js中的login控制器的访问路径为/platform/user/login，logout控制器的访问路径为/platform/user/logout。
+
+`wwwroot`是提供给浏览器访问的静态资源文件夹，其中的浏览器端javascript、样式表、图片和html文件只会作为静态资源返回，不会被扫描为服务器控制器。控制器路由未命中时，服务器从`wwwroot`安全解析并返回GET请求对应的静态文件，目录路径回退到`index.html`。服务器端的控制器脚本只从`script`文件夹加载和热更新，不会作为静态资源暴露。
 
 ## http响应对象
 
@@ -183,7 +185,7 @@ class accessController extends AccessController {
     }   
 }
 
-// http.run(port:number, accessController:AccessController, wwwroot:string);
-http.run(80, new accessController(), "/wwwroot");
+// http.run(port:number, accessController:AccessController, script:string, wwwroot:string);
+http.run(80, new accessController(), "/script", "/wwwroot");
 ```
 
